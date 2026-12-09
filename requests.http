@@ -1,0 +1,104 @@
+# Lab 5 – thử API tiệm hoa (dữ liệu nằm trong bộ nhớ, khởi động lại server là về như cũ)
+@host = http://localhost:4000
+
+### Server còn sống không (mong đợi 200)
+GET {{host}}/api/health
+
+### Toàn bộ mẫu hoa (mong đợi 200)
+GET {{host}}/api/products
+
+### Lọc: tên có chữ "tươi", nhóm Hoa bó – chỉ ra bó hồng (mong đợi 200)
+GET {{host}}/api/products?keyword=tươi&category=Hoa+bó
+
+### Xem mẫu hoa số 2 (mong đợi 200)
+GET {{host}}/api/products/2
+
+### Thêm bó baby, server cấp id 7 (mong đợi 201)
+POST {{host}}/api/products
+Content-Type: application/json
+
+{
+  "name": "Bó baby trắng mộng mơ",
+  "price": 250000,
+  "category": "Hoa bó",
+  "stock": 15
+}
+
+### Thêm thiếu tên, giá âm (mong đợi 400)
+POST {{host}}/api/products
+Content-Type: application/json
+
+{
+  "name": "",
+  "price": -5
+}
+
+### Giảm giá bó hồng còn 420.000 (mong đợi 200)
+PUT {{host}}/api/products/1
+Content-Type: application/json
+
+{
+  "price": 420000,
+  "stock": 8
+}
+
+### BTVN 3 – PUT giá -1 bị chặn (mong đợi 400)
+PUT {{host}}/api/products/1
+Content-Type: application/json
+
+{
+  "price": -1
+}
+
+### BTVN 3 – PUT xóa trống tên cũng bị chặn (mong đợi 400)
+PUT {{host}}/api/products/1
+Content-Type: application/json
+
+{
+  "name": "   "
+}
+
+### BTVN 1 – nhập thêm tulip, tồn kho thành 20 (mong đợi 200)
+PATCH {{host}}/api/products/3/stock
+Content-Type: application/json
+
+{
+  "stock": 20
+}
+
+### BTVN 1 – tồn kho âm (mong đợi 400)
+PATCH {{host}}/api/products/3/stock
+Content-Type: application/json
+
+{
+  "stock": -5
+}
+
+### BTVN 1 – lén sửa giá qua đường stock (mong đợi 400)
+PATCH {{host}}/api/products/3/stock
+Content-Type: application/json
+
+{
+  "stock": 3,
+  "price": 1000
+}
+
+### BTVN 1 – mẫu hoa không có (mong đợi 404)
+PATCH {{host}}/api/products/99/stock
+Content-Type: application/json
+
+{
+  "stock": 1
+}
+
+### BTVN 2 – tên các danh mục, không lặp (mong đợi 200)
+GET {{host}}/api/categories
+
+### Bỏ giỏ cúc trắng số 6 (mong đợi 204)
+DELETE {{host}}/api/products/6
+
+### Tìm lại số 6 sau khi xóa (mong đợi 404)
+GET {{host}}/api/products/6
+
+### Đường dẫn lạ (mong đợi 404)
+GET {{host}}/api/xyz

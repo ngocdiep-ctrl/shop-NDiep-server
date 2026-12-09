@@ -1,0 +1,76 @@
+### Kiểm tra server
+GET http://localhost:4000/api/health
+
+### Lấy tất cả sản phẩm
+GET http://localhost:4000/api/products
+
+### Tìm kiếm theo tên và danh mục (mong đợi 1 sản phẩm: Bó hoa hồng tươi sắc thắm)
+GET http://localhost:4000/api/products?keyword=hồng tươi&category=Hoa bó
+
+### Lấy 1 sản phẩm
+GET http://localhost:4000/api/products/2
+
+### Thêm sản phẩm (mong đợi 201, id: 7)
+POST http://localhost:4000/api/products
+Content-Type: application/json
+
+{
+  "name": "Bó baby trắng mộng mơ",
+  "price": 250000,
+  "category": "Hoa bó",
+  "stock": 15
+}
+
+### Thêm sản phẩm sai dữ liệu (mong đợi 400)
+POST http://localhost:4000/api/products
+Content-Type: application/json
+
+{
+  "name": "",
+  "price": -5
+}
+
+### Sửa sản phẩm (mong đợi 200)
+PUT http://localhost:4000/api/products/1
+Content-Type: application/json
+
+{
+  "price": 420000,
+  "stock": 8
+}
+
+### [BTVN 3] Sửa với price âm (mong đợi 400)
+PUT http://localhost:4000/api/products/1
+Content-Type: application/json
+
+{
+  "price": -1
+}
+
+### [BTVN 1] Cập nhật tồn kho (mong đợi 200)
+PATCH http://localhost:4000/api/products/3/stock
+Content-Type: application/json
+
+{
+  "stock": 20
+}
+
+### [BTVN 1] Cập nhật tồn kho âm (mong đợi 400)
+PATCH http://localhost:4000/api/products/3/stock
+Content-Type: application/json
+
+{
+  "stock": -5
+}
+
+### [BTVN 2] Danh sách danh mục không trùng
+GET http://localhost:4000/api/categories
+
+### Xóa sản phẩm (mong đợi 204)
+DELETE http://localhost:4000/api/products/6
+
+### Lấy lại sản phẩm 6 (mong đợi 404)
+GET http://localhost:4000/api/products/6
+
+### Gọi đường dẫn không tồn tại (mong đợi 404)
+GET http://localhost:4000/api/xyz

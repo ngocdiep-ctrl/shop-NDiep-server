@@ -1,7 +1,5 @@
-import { products } from "../data/products.js";
+import * as Category from "../models/category.model.js";
 
-// GET /api/categories -> ["Hoa bó", "Hoa nhập khẩu", ...], mỗi tên một lần
-export function listNames(req, res) {
-  const names = new Set(products.map((p) => p.category));
-  res.json(Array.from(names));
+export async function getAll(req, res) {
+  res.json(await Category.findAll());
 }

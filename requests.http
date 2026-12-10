@@ -1,104 +1,224 @@
-# Lab 5 – thử API tiệm hoa (dữ liệu nằm trong bộ nhớ, khởi động lại server là về như cũ)
+# Lab 6 – API tiệm hoa trên MySQL. Nạp lại database/schema.sql + seed.sql rồi chạy từ trên xuống.
 @host = http://localhost:4000
 
-### Server còn sống không (mong đợi 200)
+### Server sống (mong đợi 200)
 GET {{host}}/api/health
 
-### Toàn bộ mẫu hoa (mong đợi 200)
-GET {{host}}/api/products
+### 4 nhóm hoa, sắp theo tên (mong đợi 200)
+GET {{host}}/api/categories
 
-### Lọc: tên có chữ "tươi", nhóm Hoa bó – chỉ ra bó hồng (mong đợi 200)
-GET {{host}}/api/products?keyword=tươi&category=Hoa+bó
+### Trang 1, mỗi trang 4 mẫu, rẻ trước – total 12, totalPages 3 (mong đợi 200)
+GET {{host}}/api/products?page=1&limit=4&sort=price_asc
 
-### Xem mẫu hoa số 2 (mong đợi 200)
+### Gõ "hong" không dấu vẫn ra các mẫu "hồng" (mong đợi 200)
+GET {{host}}/api/products?keyword=hong
+
+### Nhóm Hoa chậu (id 4), đắt trước (mong đợi 200)
+GET {{host}}/api/products?categoryId=4&sort=price_desc
+
+### limit quá 50 bị từ chối (mong đợi 400)
+GET {{host}}/api/products?limit=51
+
+### sort lạ và page 0 – báo 2 lỗi tiếng Việt (mong đợi 400)
+GET {{host}}/api/products?sort=abc&page=0
+
+### Chi tiết hướng dương (mong đợi 200)
 GET {{host}}/api/products/2
 
-### Thêm bó baby, server cấp id 7 (mong đợi 201)
+### id chữ (mong đợi 400)
+GET {{host}}/api/products/abc
+
+### id chưa có trong kho (mong đợi 404)
+GET {{host}}/api/products/999
+
+### Thêm bó baby (mong đợi 201)
+# @name baby
 POST {{host}}/api/products
 Content-Type: application/json
 
 {
   "name": "Bó baby trắng mộng mơ",
   "price": 250000,
-  "category": "Hoa bó",
-  "stock": 15
+  "stock": 15,
+  "categoryId": 1,
+  "image": "/images/cuc-hoa-mi.jpg",
+  "description": "Bó hoa baby trắng li ti gói giấy kraft, nhẹ nhàng và tinh khôi."
 }
 
-### Thêm thiếu tên, giá âm (mong đợi 400)
+### Tên 1 ký tự, giá âm, quên danh mục – 3 lỗi (mong đợi 400)
 POST {{host}}/api/products
 Content-Type: application/json
 
 {
-  "name": "",
-  "price": -5
-}
-
-### Giảm giá bó hồng còn 420.000 (mong đợi 200)
-PUT {{host}}/api/products/1
-Content-Type: application/json
-
-{
-  "price": 420000,
-  "stock": 8
-}
-
-### BTVN 3 – PUT giá -1 bị chặn (mong đợi 400)
-PUT {{host}}/api/products/1
-Content-Type: application/json
-
-{
+  "name": "A",
   "price": -1
 }
 
-### BTVN 3 – PUT xóa trống tên cũng bị chặn (mong đợi 400)
+### categoryId 99 không có thật (mong đợi 400)
+POST {{host}}/api/products
+Content-Type: application/json
+
+{
+  "name": "Hoa thử",
+  "price": 10000,
+  "categoryId": 99
+}
+
+### Hạ giá bó hồng còn 420.000 (mong đợi 200)
 PUT {{host}}/api/products/1
 Content-Type: application/json
 
 {
-  "name": "   "
+  "name": "Bó hoa hồng tươi sắc thắm",
+  "price": 420000,
+  "stock": 10,
+  "categoryId": 1,
+  "image": "/images/hoa-hong-do.jpg",
+  "description": "Bó hoa hồng nhung đỏ rực phối cành hồng vàng tươi tắn, thích hợp trao tặng dịp sinh nhật."
 }
 
-### BTVN 1 – nhập thêm tulip, tồn kho thành 20 (mong đợi 200)
+### PUT mẫu không tồn tại (mong đợi 404)
+PUT {{host}}/api/products/999
+Content-Type: application/json
+
+{ "name": "Không có", "price": 1000, "categoryId": 1 }
+
+### Kiểm kho: tulip về 12 cành (mong đợi 200)
 PATCH {{host}}/api/products/3/stock
 Content-Type: application/json
 
-{
-  "stock": 20
-}
+{ "stock": 12 }
 
-### BTVN 1 – tồn kho âm (mong đợi 400)
+### Kiểm kho: số âm (mong đợi 400)
 PATCH {{host}}/api/products/3/stock
 Content-Type: application/json
 
-{
-  "stock": -5
-}
+{ "stock": -1 }
 
-### BTVN 1 – lén sửa giá qua đường stock (mong đợi 400)
+### Kiểm kho: kèm cả giá thì không nhận (mong đợi 400)
 PATCH {{host}}/api/products/3/stock
 Content-Type: application/json
 
-{
-  "stock": 3,
-  "price": 1000
-}
+{ "stock": 5, "price": 1 }
 
-### BTVN 1 – mẫu hoa không có (mong đợi 404)
-PATCH {{host}}/api/products/99/stock
+### Kiểm kho: mẫu không có (mong đợi 404)
+PATCH {{host}}/api/products/999/stock
+Content-Type: application/json
+
+{ "stock": 5 }
+
+### Chị Hà mua 2 bó hồng + 1 giỏ cúc trắng: 2 x 420000 + 290000 = 1130000 (mong đợi 201)
+# @name donHa
+POST {{host}}/api/orders
 Content-Type: application/json
 
 {
-  "stock": 1
+  "customerName": "Lê Thu Hà",
+  "phone": "0987654321",
+  "address": "8 Nguyễn Huệ, Quận 1, TP.HCM",
+  "items": [
+    { "productId": 1, "quantity": 2 },
+    { "productId": 6, "quantity": 1 }
+  ]
 }
 
-### BTVN 2 – tên các danh mục, không lặp (mong đợi 200)
-GET {{host}}/api/categories
+### Anh Khoa đặt 50 chậu lan, kho chỉ còn 4 (mong đợi 409)
+POST {{host}}/api/orders
+Content-Type: application/json
 
-### Bỏ giỏ cúc trắng số 6 (mong đợi 204)
-DELETE {{host}}/api/products/6
+{
+  "customerName": "Phạm Minh Khoa",
+  "phone": "0938123456",
+  "address": "21 Trần Phú, Đà Lạt",
+  "items": [{ "productId": 5, "quantity": 50 }]
+}
 
-### Tìm lại số 6 sau khi xóa (mong đợi 404)
-GET {{host}}/api/products/6
+### Cùng chậu lan chia 2 dòng 4 + 1 = 5 > 4 (mong đợi 409)
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "customerName": "Phạm Minh Khoa",
+  "phone": "0938123456",
+  "address": "21 Trần Phú, Đà Lạt",
+  "items": [{ "productId": 5, "quantity": 4 }, { "productId": 5, "quantity": 1 }]
+}
+
+### Mã hoa 999 không có (mong đợi 400)
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "customerName": "Phạm Minh Khoa",
+  "phone": "0938123456",
+  "address": "21 Trần Phú, Đà Lạt",
+  "items": [{ "productId": 999, "quantity": 1 }]
+}
+
+### Form đặt hàng điền bừa, giỏ rỗng (mong đợi 400)
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{
+  "customerName": "B",
+  "phone": "123",
+  "address": "HN",
+  "items": []
+}
+
+### Mở lại đơn của chị Hà (mong đợi 200)
+GET {{host}}/api/orders/{{donHa.response.body.id}}
+
+### Đơn số 999 (mong đợi 404)
+GET {{host}}/api/orders/999
+
+### Bó hồng đã nằm trong đơn nên không xóa được (mong đợi 409)
+DELETE {{host}}/api/products/1
+
+### Xóa bó baby vừa thêm, chưa ai mua (mong đợi 204)
+DELETE {{host}}/api/products/{{baby.response.body.id}}
+
+### Quản lý đơn – lọc đơn chờ xử lý (mong đợi 200)
+GET {{host}}/api/orders?status=pending
+
+### Quản lý đơn – không lọc, lấy hết (mong đợi 200)
+GET {{host}}/api/orders
+
+### Quản lý đơn – status gõ sai (mong đợi 400)
+GET {{host}}/api/orders?status=abc
+
+### Quản lý đơn – shop xác nhận đơn chị Hà (mong đợi 200)
+PATCH {{host}}/api/orders/{{donHa.response.body.id}}/status
+Content-Type: application/json
+
+{ "status": "confirmed" }
+
+### Quản lý đơn – trạng thái không có trong danh sách (mong đợi 400)
+PATCH {{host}}/api/orders/{{donHa.response.body.id}}/status
+Content-Type: application/json
+
+{ "status": "lost" }
+
+### Quản lý đơn – hủy đơn, bó hồng +2 và giỏ cúc +1 quay lại kho (mong đợi 200)
+PATCH {{host}}/api/orders/{{donHa.response.body.id}}/status
+Content-Type: application/json
+
+{ "status": "cancelled" }
+
+### Bó hồng lại đủ 10 (mong đợi 200)
+GET {{host}}/api/products/1
+
+### Đơn đã hủy thì khóa trạng thái (mong đợi 409)
+PATCH {{host}}/api/orders/{{donHa.response.body.id}}/status
+Content-Type: application/json
+
+{ "status": "pending" }
+
+### Đổi trạng thái đơn 999 (mong đợi 404)
+PATCH {{host}}/api/orders/999/status
+Content-Type: application/json
+
+{ "status": "done" }
 
 ### Đường dẫn lạ (mong đợi 404)
 GET {{host}}/api/xyz

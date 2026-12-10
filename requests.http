@@ -1,76 +1,145 @@
+@api = http://localhost:4000/api
+
 ### Kiểm tra server
-GET http://localhost:4000/api/health
+GET {{api}}/health
 
-### Lấy tất cả sản phẩm
-GET http://localhost:4000/api/products
+### Danh mục (mong đợi 200, 4 danh mục)
+GET {{api}}/categories
 
-### Tìm kiếm theo tên và danh mục (mong đợi 1 sản phẩm: Bó hoa hồng tươi sắc thắm)
-GET http://localhost:4000/api/products?keyword=hồng tươi&category=Hoa bó
+### Phân trang: 4 mẫu hoa rẻ nhất (mong đợi 200, total: 12, totalPages: 3)
+GET {{api}}/products?page=1&limit=4&sort=price_asc
+
+### Tìm không phân biệt dấu: hong khớp "hồng" (mong đợi 200, 4 sản phẩm)
+GET {{api}}/products?keyword=hong
+
+### Lọc theo danh mục Hoa chậu, giá giảm dần
+GET {{api}}/products?categoryId=4&sort=price_desc
+
+### Query sai (mong đợi 400, lỗi cho sort và page)
+GET {{api}}/products?sort=abc&page=0
 
 ### Lấy 1 sản phẩm
-GET http://localhost:4000/api/products/2
+GET {{api}}/products/2
 
-### Thêm sản phẩm (mong đợi 201, id: 7)
-POST http://localhost:4000/api/products
+### id không phải số (mong đợi 400)
+GET {{api}}/products/abc
+
+### Không có sản phẩm (mong đợi 404)
+GET {{api}}/products/999
+
+### Thêm sản phẩm hợp lệ (mong đợi 201)
+POST {{api}}/products
 Content-Type: application/json
 
 {
   "name": "Bó baby trắng mộng mơ",
   "price": 250000,
-  "category": "Hoa bó",
-  "stock": 15
+  "stock": 15,
+  "categoryId": 1,
+  "image": "/images/cuc-hoa-mi.jpg",
+  "description": "Bó hoa baby trắng li ti gói giấy kraft, nhẹ nhàng và tinh khôi."
 }
 
-### Thêm sản phẩm sai dữ liệu (mong đợi 400)
-POST http://localhost:4000/api/products
+### Thêm sai dữ liệu (mong đợi 400, ba lỗi: tên, giá, danh mục)
+POST {{api}}/products
 Content-Type: application/json
 
 {
-  "name": "",
-  "price": -5
-}
-
-### Sửa sản phẩm (mong đợi 200)
-PUT http://localhost:4000/api/products/1
-Content-Type: application/json
-
-{
-  "price": 420000,
-  "stock": 8
-}
-
-### [BTVN 3] Sửa với price âm (mong đợi 400)
-PUT http://localhost:4000/api/products/1
-Content-Type: application/json
-
-{
+  "name": "A",
   "price": -1
 }
 
-### [BTVN 1] Cập nhật tồn kho (mong đợi 200)
-PATCH http://localhost:4000/api/products/3/stock
+### Danh mục không tồn tại (mong đợi 400 "Dữ liệu tham chiếu không tồn tại")
+POST {{api}}/products
 Content-Type: application/json
 
 {
-  "stock": 20
+  "name": "Hoa thử",
+  "price": 10000,
+  "categoryId": 99
 }
 
-### [BTVN 1] Cập nhật tồn kho âm (mong đợi 400)
-PATCH http://localhost:4000/api/products/3/stock
+### Sửa giá bó hoa hồng (mong đợi 200)
+PUT {{api}}/products/1
 Content-Type: application/json
 
 {
-  "stock": -5
+  "name": "Bó hoa hồng tươi sắc thắm",
+  "price": 420000,
+  "stock": 10,
+  "categoryId": 1,
+  "image": "/images/hoa-hong-do.jpg",
+  "description": "Bó hoa hồng nhung đỏ rực phối cành hồng vàng tươi tắn, thích hợp trao tặng dịp sinh nhật."
 }
 
-### [BTVN 2] Danh sách danh mục không trùng
-GET http://localhost:4000/api/categories
+### Đặt hàng: 2 bó hoa hồng + 1 giỏ cúc trắng (mong đợi 201, total = 2 x 420000 + 290000 = 1130000)
+POST {{api}}/orders
+Content-Type: application/json
 
-### Xóa sản phẩm (mong đợi 204)
-DELETE http://localhost:4000/api/products/6
+{
+  "customerName": "Lê Thu Hà",
+  "phone": "0987654321",
+  "address": "8 Nguyễn Huệ, Quận 1, TP.HCM",
+  "items": [
+    { "productId": 1, "quantity": 2 },
+    { "productId": 6, "quantity": 1 }
+  ]
+}
 
-### Lấy lại sản phẩm 6 (mong đợi 404)
-GET http://localhost:4000/api/products/6
+### Đặt quá tồn kho (mong đợi 409 "Chậu lan hồ điệp trắng" chỉ còn 4 sản phẩm)
+POST {{api}}/orders
+Content-Type: application/json
+
+{
+  "customerName": "Phạm Minh Khoa",
+  "phone": "0938123456",
+  "address": "21 Trần Phú, Đà Lạt",
+  "items": [{ "productId": 5, "quantity": 50 }]
+}
+
+### Đơn hàng sai dữ liệu (mong đợi 400)
+POST {{api}}/orders
+Content-Type: application/json
+
+{
+  "customerName": "B",
+  "phone": "123",
+  "address": "HN",
+  "items": []
+}
+
+### Xem đơn hàng 1
+GET {{api}}/orders/1
+
+### Xóa sản phẩm đã có trong đơn (mong đợi 409)
+DELETE {{api}}/products/1
+
+### [BTVN] Danh sách đơn đang chờ
+GET {{api}}/orders?status=pending
+
+### [BTVN] Trạng thái không hợp lệ (mong đợi 400)
+GET {{api}}/orders?status=abc
+
+### [BTVN] Xác nhận đơn 1
+PATCH {{api}}/orders/1/status
+Content-Type: application/json
+
+{ "status": "confirmed" }
+
+### [BTVN] Hủy đơn 1: cộng lại tồn kho bó hoa hồng (+2) và giỏ cúc trắng (+1)
+PATCH {{api}}/orders/1/status
+Content-Type: application/json
+
+{ "status": "cancelled" }
+
+### [BTVN] Kiểm tra tồn kho bó hoa hồng đã về 10
+GET {{api}}/products/1
+
+### [BTVN] Đổi trạng thái đơn đã hủy (mong đợi 409)
+PATCH {{api}}/orders/1/status
+Content-Type: application/json
+
+{ "status": "pending" }
 
 ### Gọi đường dẫn không tồn tại (mong đợi 404)
-GET http://localhost:4000/api/xyz
+GET {{api}}/xyz

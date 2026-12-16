@@ -19,6 +19,8 @@ export const stockBodySchema = z
 export const productQuerySchema = z.object({
   keyword: z.string().trim().optional(),
   categoryId: z.coerce.number().int().positive().optional(),
+  // ô "Chỉ hiện hoa còn hàng" bên client gửi inStock=true
+  inStock: z.enum(["true", "false"]).optional(),
   sort: z.enum(["newest", "price_asc", "price_desc"]).default("newest"),
   page: z.coerce.number().int().min(1).default(1),
   limit: z.coerce.number().int().min(1).max(50).default(12),

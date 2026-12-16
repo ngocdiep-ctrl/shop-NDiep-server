@@ -77,6 +77,15 @@ export async function findById(id) {
   return { ...order, items };
 }
 
+export async function findByUser(userId) {
+  const [rows] = await pool.query(
+    `SELECT id, total, status, created_at AS createdAt
+     FROM orders WHERE user_id = ? ORDER BY id DESC`,
+    [userId]
+  );
+  return rows;
+}
+
 // Danh sách đơn cho người quản lý, mới nhất lên đầu; status bỏ trống = lấy hết
 export async function findMany(status) {
   const dieuKien = status ? "WHERE status = ?" : "";
@@ -97,6 +106,10 @@ export async function changeStatus(id, next) {
     if (!hienTai) throw new HttpError(404, "Không tìm thấy đơn hàng");
     if (hienTai.status === "cancelled") {
       throw new HttpError(409, `Đơn #${id} đã hủy, không chuyển sang "${next}" được nữa`);
+    }
+    // hoa của đơn đã giao xong không còn trong tiệm, hủy lúc này sẽ cộng kho ảo
+    if (hienTai.status === "done" && next === "cancelled") {
+      throw new HttpError(409, `Đơn #${id} đã giao xong, không hủy được`);
     }
     if (next === "cancelled") await returnItemsToStock(conn, id);
     await conn.query("UPDATE orders SET status = ? WHERE id = ?", [next, id]);

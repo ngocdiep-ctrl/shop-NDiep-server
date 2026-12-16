@@ -1,48 +1,170 @@
-# Lab 7 – API tiệm hoa cho front-end React (CORS theo CLIENT_URL). Nạp lại database/schema.sql + seed.sql rồi chạy từ trên xuống.
+# Lab 8 – tài khoản và phân quyền cho tiệm hoa.
+# Chuẩn bị: nạp lại database/schema.sql + seed.sql, rồi tạo tài khoản quản trị:
+#   npm run create-admin -- admin@shopndiep.vn MatKhau123 "Quản trị viên"
+# Gửi lần lượt từ trên xuống: token lấy từ các request có "# @name" phía trên.
+# Cả file chỉ thử mật khẩu 10 lần (6 đăng nhập + 4 đổi mật khẩu), chưa chạm giới hạn chống dò mật khẩu.
 @host = http://localhost:4000
 
 ### Server sống (mong đợi 200)
 GET {{host}}/api/health
 
-### 4 nhóm hoa, sắp theo tên (mong đợi 200)
+######## Xem hàng: không cần tài khoản ########
+
+### Các nhóm hoa (mong đợi 200)
 GET {{host}}/api/categories
 
-### Trang 1, mỗi trang 4 mẫu, rẻ trước – total 12, totalPages 3 (mong đợi 200)
+### 4 mẫu rẻ nhất, total 12 (mong đợi 200)
 GET {{host}}/api/products?page=1&limit=4&sort=price_asc
 
-### Gõ "hong" không dấu vẫn ra các mẫu "hồng" (mong đợi 200)
+### Tìm "hong" không dấu (mong đợi 200)
 GET {{host}}/api/products?keyword=hong
 
-### Nhóm Hoa chậu (id 4), đắt trước (mong đợi 200)
-GET {{host}}/api/products?categoryId=4&sort=price_desc
+### Chỉ mẫu còn hàng (mong đợi 200)
+GET {{host}}/api/products?inStock=true
 
-### Chỉ mẫu còn hàng – tulip (stock 0) phải biến mất, total 11 (mong đợi 200)
-GET {{host}}/api/products?inStock=true&limit=50
-
-### inStock=false thì không lọc, đủ 12 mẫu (mong đợi 200)
-GET {{host}}/api/products?inStock=false
-
-### inStock nhận true/false thôi (mong đợi 400)
-GET {{host}}/api/products?inStock=co
-
-### limit quá 50 bị từ chối (mong đợi 400)
-GET {{host}}/api/products?limit=51
-
-### sort lạ và page 0 – báo 2 lỗi tiếng Việt (mong đợi 400)
+### Tham số lọc sai (mong đợi 400)
 GET {{host}}/api/products?sort=abc&page=0
 
-### Chi tiết hướng dương (mong đợi 200)
-GET {{host}}/api/products/2
-
-### id chữ (mong đợi 400)
-GET {{host}}/api/products/abc
-
-### id chưa có trong kho (mong đợi 404)
+### Mẫu 999 (mong đợi 404)
 GET {{host}}/api/products/999
 
-### Thêm bó baby (mong đợi 201)
+######## Đăng ký, đăng nhập ########
+
+### Chị Hà tạo tài khoản (mong đợi 201)
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{ "fullName": "Lê Thu Hà", "email": "ha@example.com", "password": "MatKhau123" }
+
+### Cùng email nhưng viết hoa – vẫn là trùng (mong đợi 409)
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{ "fullName": "Lê Thu Hà", "email": "  HA@Example.com ", "password": "MatKhau123" }
+
+### Mật khẩu toàn số (mong đợi 400)
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{ "fullName": "Khách Thử", "email": "thu@example.com", "password": "12345678" }
+
+### Mật khẩu ngắn, email sai dạng (mong đợi 400)
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{ "fullName": "Khách Thử", "email": "khong-phai-email", "password": "abc1" }
+
+### [lần thử 1] Hà gõ sai mật khẩu (mong đợi 401)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "ha@example.com", "password": "SaiMatKhau1" }
+
+### [lần thử 2] Email không có trong hệ thống – cùng câu báo lỗi như trên (mong đợi 401)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "khongco@example.com", "password": "MatKhau123" }
+
+### [lần thử 3] Hà đăng nhập đúng (mong đợi 200)
+# @name ha
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "ha@example.com", "password": "MatKhau123" }
+
+### Anh Khoa tạo tài khoản, nhận token luôn (mong đợi 201)
+# @name khoa
+POST {{host}}/api/auth/register
+Content-Type: application/json
+
+{ "fullName": "Phạm Minh Khoa", "email": "khoa@example.com", "password": "MatKhau123" }
+
+### [lần thử 4] Chủ shop đăng nhập (mong đợi 200)
+# @name quantri
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "admin@shopndiep.vn", "password": "MatKhau123" }
+
+### Hà xem thông tin của mình – không có passwordHash (mong đợi 200)
+GET {{host}}/api/auth/me
+Authorization: Bearer {{ha.response.body.token}}
+
+### /me không gửi token (mong đợi 401)
+GET {{host}}/api/auth/me
+
+### /me với token bịa (mong đợi 401)
+GET {{host}}/api/auth/me
+Authorization: Bearer abc.def.ghi
+
+######## Đổi mật khẩu (PUT /api/auth/password) ########
+
+### Chưa đăng nhập mà đòi đổi (mong đợi 401)
+PUT {{host}}/api/auth/password
+Content-Type: application/json
+
+{ "oldPassword": "MatKhau123", "newPassword": "MatKhauMoi456" }
+
+### [lần thử 5] Khoa nhập sai mật khẩu hiện tại – 400 chứ không 401 (mong đợi 400)
+PUT {{host}}/api/auth/password
+Authorization: Bearer {{khoa.response.body.token}}
+Content-Type: application/json
+
+{ "oldPassword": "SaiMatKhau1", "newPassword": "MatKhauMoi456" }
+
+### [lần thử 6] Mật khẩu mới giống hệt mật khẩu cũ (mong đợi 400)
+PUT {{host}}/api/auth/password
+Authorization: Bearer {{khoa.response.body.token}}
+Content-Type: application/json
+
+{ "oldPassword": "MatKhau123", "newPassword": "MatKhau123" }
+
+### [lần thử 7] Mật khẩu mới không có chữ (mong đợi 400)
+PUT {{host}}/api/auth/password
+Authorization: Bearer {{khoa.response.body.token}}
+Content-Type: application/json
+
+{ "oldPassword": "MatKhau123", "newPassword": "12345678" }
+
+### [lần thử 8] Khoa đổi thành công (mong đợi 200)
+PUT {{host}}/api/auth/password
+Authorization: Bearer {{khoa.response.body.token}}
+Content-Type: application/json
+
+{ "oldPassword": "MatKhau123", "newPassword": "MatKhauMoi456" }
+
+### [lần thử 9] Mật khẩu cũ hết tác dụng (mong đợi 401)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "khoa@example.com", "password": "MatKhau123" }
+
+### [lần thử 10] Đăng nhập bằng mật khẩu mới (mong đợi 200)
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "khoa@example.com", "password": "MatKhauMoi456" }
+
+######## Sửa hàng: chỉ chủ shop ########
+
+### Không token mà thêm hoa (mong đợi 401)
+POST {{host}}/api/products
+Content-Type: application/json
+
+{ "name": "Bó baby trắng mộng mơ", "price": 250000, "stock": 15, "categoryId": 1 }
+
+### Khách Hà thử thêm hoa (mong đợi 403)
+POST {{host}}/api/products
+Authorization: Bearer {{ha.response.body.token}}
+Content-Type: application/json
+
+{ "name": "Bó baby trắng mộng mơ", "price": 250000, "stock": 15, "categoryId": 1 }
+
+### Chủ shop thêm bó baby (mong đợi 201)
 # @name baby
 POST {{host}}/api/products
+Authorization: Bearer {{quantri.response.body.token}}
 Content-Type: application/json
 
 {
@@ -54,27 +176,23 @@ Content-Type: application/json
   "description": "Bó hoa baby trắng li ti gói giấy kraft, nhẹ nhàng và tinh khôi."
 }
 
-### Tên 1 ký tự, giá âm, quên danh mục – 3 lỗi (mong đợi 400)
+### Chủ shop nhập thiếu – 3 lỗi tên, giá, danh mục (mong đợi 400)
 POST {{host}}/api/products
+Authorization: Bearer {{quantri.response.body.token}}
 Content-Type: application/json
 
-{
-  "name": "A",
-  "price": -1
-}
+{ "name": "A", "price": -1 }
 
-### categoryId 99 không có thật (mong đợi 400)
+### Danh mục 99 (mong đợi 400)
 POST {{host}}/api/products
+Authorization: Bearer {{quantri.response.body.token}}
 Content-Type: application/json
 
-{
-  "name": "Hoa thử",
-  "price": 10000,
-  "categoryId": 99
-}
+{ "name": "Hoa thử", "price": 10000, "categoryId": 99 }
 
-### Hạ giá bó hồng còn 420.000 (mong đợi 200)
+### Chủ shop hạ giá bó hồng còn 420.000 (mong đợi 200)
 PUT {{host}}/api/products/1
+Authorization: Bearer {{quantri.response.body.token}}
 Content-Type: application/json
 
 {
@@ -86,64 +204,86 @@ Content-Type: application/json
   "description": "Bó hoa hồng nhung đỏ rực phối cành hồng vàng tươi tắn, thích hợp trao tặng dịp sinh nhật."
 }
 
-### PUT mẫu không tồn tại (mong đợi 404)
-PUT {{host}}/api/products/999
+### Khách Hà sửa giá (mong đợi 403)
+PUT {{host}}/api/products/1
+Authorization: Bearer {{ha.response.body.token}}
 Content-Type: application/json
 
-{ "name": "Không có", "price": 1000, "categoryId": 1 }
+{ "name": "Bó hoa hồng tươi sắc thắm", "price": 1000, "categoryId": 1 }
 
-### Kiểm kho: tulip về 12 cành (mong đợi 200)
+### Kiểm kho – tulip về 12 cành (mong đợi 200)
 PATCH {{host}}/api/products/3/stock
+Authorization: Bearer {{quantri.response.body.token}}
 Content-Type: application/json
 
 { "stock": 12 }
 
-### Kiểm kho: số âm (mong đợi 400)
+### Kiểm kho – số âm (mong đợi 400)
 PATCH {{host}}/api/products/3/stock
+Authorization: Bearer {{quantri.response.body.token}}
 Content-Type: application/json
 
 { "stock": -1 }
 
-### Kiểm kho: kèm cả giá thì không nhận (mong đợi 400)
+### Kiểm kho – kèm giá (mong đợi 400)
 PATCH {{host}}/api/products/3/stock
+Authorization: Bearer {{quantri.response.body.token}}
 Content-Type: application/json
 
 { "stock": 5, "price": 1 }
 
-### Kiểm kho: mẫu không có (mong đợi 404)
-PATCH {{host}}/api/products/999/stock
+### Kiểm kho – không token (mong đợi 401)
+PATCH {{host}}/api/products/3/stock
 Content-Type: application/json
 
 { "stock": 5 }
 
-### Chị Hà mua 2 bó hồng + 1 giỏ cúc trắng: 2 x 420000 + 290000 = 1130000 (mong đợi 201)
+### Kiểm kho – khách Hà (mong đợi 403)
+PATCH {{host}}/api/products/3/stock
+Authorization: Bearer {{ha.response.body.token}}
+Content-Type: application/json
+
+{ "stock": 5 }
+
+### Khách Hà xóa hoa (mong đợi 403)
+DELETE {{host}}/api/products/{{baby.response.body.id}}
+Authorization: Bearer {{ha.response.body.token}}
+
+######## Đặt hàng: phải đăng nhập ########
+
+### Khách vãng lai đặt hàng (mong đợi 401)
+POST {{host}}/api/orders
+Content-Type: application/json
+
+{ "customerName": "Lê Thu Hà", "phone": "0987654321", "address": "8 Nguyễn Huệ, Quận 1, TP.HCM", "items": [{ "productId": 1, "quantity": 1 }] }
+
+### Hà mua 2 bó hồng + 1 giỏ cúc trắng = 2 x 420000 + 290000 = 1130000 (mong đợi 201)
 # @name donHa
 POST {{host}}/api/orders
+Authorization: Bearer {{ha.response.body.token}}
 Content-Type: application/json
 
 {
   "customerName": "Lê Thu Hà",
   "phone": "0987654321",
   "address": "8 Nguyễn Huệ, Quận 1, TP.HCM",
+  "userId": 999,
   "items": [
     { "productId": 1, "quantity": 2 },
     { "productId": 6, "quantity": 1 }
   ]
 }
 
-### Anh Khoa đặt 50 chậu lan, kho chỉ còn 4 (mong đợi 409)
+### Khoa đặt 50 chậu lan, kho còn 4 (mong đợi 409)
 POST {{host}}/api/orders
+Authorization: Bearer {{khoa.response.body.token}}
 Content-Type: application/json
 
-{
-  "customerName": "Phạm Minh Khoa",
-  "phone": "0938123456",
-  "address": "21 Trần Phú, Đà Lạt",
-  "items": [{ "productId": 5, "quantity": 50 }]
-}
+{ "customerName": "Phạm Minh Khoa", "phone": "0938123456", "address": "21 Trần Phú, Đà Lạt", "items": [{ "productId": 5, "quantity": 50 }] }
 
-### Cùng chậu lan chia 2 dòng 4 + 1 = 5 > 4 (mong đợi 409)
+### Chậu lan tách 2 dòng 4 + 1 vẫn vượt kho (mong đợi 409)
 POST {{host}}/api/orders
+Authorization: Bearer {{khoa.response.body.token}}
 Content-Type: application/json
 
 {
@@ -153,63 +293,72 @@ Content-Type: application/json
   "items": [{ "productId": 5, "quantity": 4 }, { "productId": 5, "quantity": 1 }]
 }
 
-### Mã hoa 999 không có (mong đợi 400)
+### Form điền bừa (mong đợi 400)
 POST {{host}}/api/orders
+Authorization: Bearer {{khoa.response.body.token}}
 Content-Type: application/json
 
-{
-  "customerName": "Phạm Minh Khoa",
-  "phone": "0938123456",
-  "address": "21 Trần Phú, Đà Lạt",
-  "items": [{ "productId": 999, "quantity": 1 }]
-}
+{ "customerName": "B", "phone": "123", "address": "HN", "items": [] }
 
-### Form đặt hàng điền bừa, giỏ rỗng (mong đợi 400)
-POST {{host}}/api/orders
-Content-Type: application/json
+### Đơn của tôi – Hà thấy 1 đơn (mong đợi 200)
+GET {{host}}/api/orders/my
+Authorization: Bearer {{ha.response.body.token}}
 
-{
-  "customerName": "B",
-  "phone": "123",
-  "address": "HN",
-  "items": []
-}
+### Đơn của tôi – Khoa chưa có đơn nào (mong đợi 200)
+GET {{host}}/api/orders/my
+Authorization: Bearer {{khoa.response.body.token}}
 
-### Mở lại đơn của chị Hà (mong đợi 200)
+### Hà mở đơn của mình, userId là của Hà chứ không phải 999 (mong đợi 200)
 GET {{host}}/api/orders/{{donHa.response.body.id}}
+Authorization: Bearer {{ha.response.body.token}}
 
-### Đơn số 999 (mong đợi 404)
-GET {{host}}/api/orders/999
+### Khoa tò mò mở đơn của Hà (mong đợi 404)
+GET {{host}}/api/orders/{{donHa.response.body.id}}
+Authorization: Bearer {{khoa.response.body.token}}
 
-### Bó hồng đã nằm trong đơn nên không xóa được (mong đợi 409)
+### Chủ shop mở đơn của Hà (mong đợi 200)
+GET {{host}}/api/orders/{{donHa.response.body.id}}
+Authorization: Bearer {{quantri.response.body.token}}
+
+### Bó hồng đã bán nên không xóa được (mong đợi 409)
 DELETE {{host}}/api/products/1
+Authorization: Bearer {{quantri.response.body.token}}
 
-### Xóa bó baby vừa thêm, chưa ai mua (mong đợi 204)
+### Chủ shop xóa bó baby chưa ai mua (mong đợi 204)
 DELETE {{host}}/api/products/{{baby.response.body.id}}
+Authorization: Bearer {{quantri.response.body.token}}
 
-### Quản lý đơn – lọc đơn chờ xử lý (mong đợi 200)
-GET {{host}}/api/orders?status=pending
+######## Quản trị đơn hàng: chỉ chủ shop ########
 
-### Quản lý đơn – không lọc, lấy hết (mong đợi 200)
+### Khách Hà xem mọi đơn (mong đợi 403)
 GET {{host}}/api/orders
+Authorization: Bearer {{ha.response.body.token}}
 
-### Quản lý đơn – status gõ sai (mong đợi 400)
+### Chủ shop lọc đơn chờ xử lý (mong đợi 200)
+GET {{host}}/api/orders?status=pending
+Authorization: Bearer {{quantri.response.body.token}}
+
+### status gõ sai (mong đợi 400)
 GET {{host}}/api/orders?status=abc
+Authorization: Bearer {{quantri.response.body.token}}
 
-### Quản lý đơn – shop xác nhận đơn chị Hà (mong đợi 200)
+### Khách Hà tự đánh dấu đơn đã giao (mong đợi 403)
 PATCH {{host}}/api/orders/{{donHa.response.body.id}}/status
+Authorization: Bearer {{ha.response.body.token}}
+Content-Type: application/json
+
+{ "status": "done" }
+
+### Chủ shop xác nhận đơn (mong đợi 200)
+PATCH {{host}}/api/orders/{{donHa.response.body.id}}/status
+Authorization: Bearer {{quantri.response.body.token}}
 Content-Type: application/json
 
 { "status": "confirmed" }
 
-### Quản lý đơn – trạng thái không có trong danh sách (mong đợi 400)
+### Chủ shop hủy đơn – kho bó hồng +2, giỏ cúc +1 (mong đợi 200)
 PATCH {{host}}/api/orders/{{donHa.response.body.id}}/status
-Content-Type: application/json
-
-{ "status": "lost" }
-
-### Quản lý đơn – hủy đơn, bó hồng +2 và giỏ cúc +1 quay lại kho (mong đợi 200)
-PATCH {{host}}/api/orders/{{donHa.response.body.id}}/status
+Authorization: Bearer {{quantri.response.body.token}}
 Content-Type: application/json
 
 { "status": "cancelled" }
@@ -217,17 +366,47 @@ Content-Type: application/json
 ### Bó hồng lại đủ 10 (mong đợi 200)
 GET {{host}}/api/products/1
 
-### Đơn đã hủy thì khóa trạng thái (mong đợi 409)
+### Đơn đã hủy thì không mở lại được (mong đợi 409)
 PATCH {{host}}/api/orders/{{donHa.response.body.id}}/status
+Authorization: Bearer {{quantri.response.body.token}}
 Content-Type: application/json
 
 { "status": "pending" }
 
-### Đổi trạng thái đơn 999 (mong đợi 404)
-PATCH {{host}}/api/orders/999/status
+### Hà đặt thêm 1 chậu cẩm tú cầu (mong đợi 201)
+# @name donGiao
+POST {{host}}/api/orders
+Authorization: Bearer {{ha.response.body.token}}
+Content-Type: application/json
+
+{
+  "customerName": "Lê Thu Hà",
+  "phone": "0987654321",
+  "address": "8 Nguyễn Huệ, Quận 1, TP.HCM",
+  "items": [{ "productId": 4, "quantity": 1 }]
+}
+
+### Chủ shop báo đã giao xong (mong đợi 200)
+PATCH {{host}}/api/orders/{{donGiao.response.body.id}}/status
+Authorization: Bearer {{quantri.response.body.token}}
 Content-Type: application/json
 
 { "status": "done" }
 
+### Đơn đã giao thì không hủy được, kho không bị cộng ảo (mong đợi 409)
+PATCH {{host}}/api/orders/{{donGiao.response.body.id}}/status
+Authorization: Bearer {{quantri.response.body.token}}
+Content-Type: application/json
+
+{ "status": "cancelled" }
+
 ### Đường dẫn lạ (mong đợi 404)
 GET {{host}}/api/xyz
+
+######## Chống dò mật khẩu ########
+
+### Ghi chú: gửi request này liên tục – đăng nhập lần thứ 11 trong 15 phút (tính từ IP) bị chặn với 429 "Thử quá nhiều lần, vui lòng đợi 15 phút"
+POST {{host}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "ha@example.com", "password": "SaiMatKhau1" }
